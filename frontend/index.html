@@ -1,0 +1,110 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Book Explorer</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <style>
+      body{font-family: system-ui, Arial; padding: 12px; max-width:1100px; margin:auto;}
+      .grid{display:grid; grid-template-columns: repeat(auto-fill, minmax(180px,1fr)); gap:12px;}
+      .card{border:1px solid #ddd; padding:8px; border-radius:8px; background:white;}
+      img{width:100%; height:200px; object-fit:cover;}
+      .controls{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;}
+      .modal{position:fixed; inset:0; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center;}
+      .modal .box{background:white; padding:16px; border-radius:8px; max-width:600px; width:100%;}
+    </style>
+  </head>
+  <body>
+    <h1>Book Explorer</h1>
+    <div class="controls">
+      <input id="search" placeholder="Search title..." />
+      <select id="rating">
+        <option value="">All ratings</option>
+        <option value="5">5</option>
+        <option value="4">4</option>
+        <option value="3">3</option>
+        <option value="2">2</option>
+        <option value="1">1</option>
+      </select>
+      <select id="inStock">
+        <option value="">Any stock</option>
+        <option value="true">In stock</option>
+        <option value="false">Out of stock</option>
+      </select>
+      <button id="refresh">Refresh (call /api/refresh)</button>
+    </div>
+    <div id="list" class="grid"></div>
+
+    <div id="modalRoot"></div>
+
+    <script>
+      async function fetchBooks(params = {}){
+        const url = new URL('/api/books', location.origin);
+        Object.keys(params).forEach(k => url.searchParams.set(k, params[k]));
+        const res = await fetch(url);
+        return res.json();
+      }
+
+      function render(books){
+        const list = document.getElementById('list');
+        list.innerHTML = '';
+        books.forEach(b => {
+          const card = document.createElement('div');
+          card.className = 'card';
+          card.innerHTML = `
+            <img src="${b.thumbnail}" alt="${b.title}" onerror="this.style.opacity=0.6"/>
+            <h3 style="font-size:14px">${b.title}</h3>
+            <div>£${b.price.toFixed(2)}</div>
+            <div>Rating: ${b.rating}</div>
+            <div style="color:${/in stock/i.test(b.availability)?'green':'#b00'}">${b.availability}</div>
+            <button data-id="${b.id}">Details</button>
+          `;
+          card.querySelector('button').addEventListener('click', ()=> showDetails(b.id));
+          list.appendChild(card);
+        });
+      }
+
+      async function loadAndShow(){
+        const q = document.getElementById('search').value;
+        const rating = document.getElementById('rating').value;
+        const inStock = document.getElementById('inStock').value;
+        const data = await fetchBooks({q, rating, inStock, limit:40});
+        render(data.data);
+      }
+
+      async function showDetails(id){
+        const res = await fetch('/api/books/'+id);
+        if(!res.ok) return alert('Not found');
+        const b = await res.json();
+        const root = document.getElementById('modalRoot');
+        root.innerHTML = `
+          <div class="modal" id="modal">
+            <div class="box">
+              <button id="close">Close</button>
+              <h2>${b.title}</h2>
+              <img src="${b.thumbnail}" style="max-height:300px; width:auto"/>
+              <p>Price: £${b.price.toFixed(2)}</p>
+              <p>Rating: ${b.rating}</p>
+              <p>Availability: ${b.availability}</p>
+              <p><a href="${b.detail}" target="_blank">View on source</a></p>
+            </div>
+          </div>
+        `;
+        document.getElementById('close').onclick = ()=> root.innerHTML = '';
+      }
+
+      document.getElementById('search').addEventListener('input', ()=> loadAndShow());
+      document.getElementById('rating').addEventListener('change', ()=> loadAndShow());
+      document.getElementById('inStock').addEventListener('change', ()=> loadAndShow());
+      document.getElementById('refresh').addEventListener('click', async ()=>{
+        const res = await fetch('/api/refresh', {method:'POST'});
+        const j = await res.json();
+        alert('Refresh: ' + (j.message || j.error || 'done'));
+        loadAndShow();
+      });
+
+      // initial load
+      loadAndShow();
+    </script>
+  </body>
+</html>
