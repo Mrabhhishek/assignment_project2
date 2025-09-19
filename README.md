@@ -41,3 +41,4 @@ node index.js
 - This simplified project stores scraped data to `backend/data/books.json` instead of a full database for easier local testing.
 - `/api/refresh` triggers the scraper (server runs `node ../scraper/scraper.js`) — ensure `node` is available and `scraper` deps installed.
 - For a production-ready version, you can adapt the backend to use MongoDB or PostgreSQL and save records there (see TODO comments in code).
+# assignment_project2
